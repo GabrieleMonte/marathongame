@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Volante</title>
+<style>
+@font-face{font-family:'Archivo Black';src:url(fonts/archivo-black-400-normal.woff2) format('woff2')}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{position:fixed;inset:0;overflow:hidden;background:#1d0f33;color:#fff;font:400 18px/1.25 'Archivo Black',sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{--c:#ffd23a}section{position:absolute;inset:0;display:none;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+body[data-v=msg] #msg{display:grid;place-items:center;text-align:center;font-size:24px}body[data-v=pick] #pick{display:flex;flex-direction:column;gap:10px}body[data-v=drive] #drive{display:block}
+#pick h1{font-size:22px;text-align:center;font-weight:400}#pick div{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px}#pick button,#go{font:inherit;font-size:30px;border:0;border-radius:18px;color:#1b1024;background:var(--k)}#pick button:disabled{opacity:.25}#pick button.on{outline:6px solid #fff;outline-offset:-6px}#pick #go{background:#ffd23a;padding:16px;flex:none}#go:disabled{opacity:.3}
+#steer{position:absolute;left:0;top:0;bottom:0;width:52%;background:#2a1748}#steer i{position:absolute;left:50%;top:50%;width:76%;height:86px;margin:-43px 0 0 -38%;border-radius:43px;background:#0004}#knob{position:absolute;left:50%;top:50%;width:104px;height:104px;margin:-52px;border-radius:50%;background:var(--c);box-shadow:0 6px 0 #0006}
+#steer b,#steer u{position:absolute;top:50%;margin-top:-26px;font-size:44px;text-decoration:none;opacity:.7;font-weight:400}#steer b{left:max(18px,env(safe-area-inset-left))}#steer u{right:18px}
+.act{position:absolute;right:0;width:46%;border-radius:0;display:grid;place-items:center;font-size:30px;text-align:center}#drift{bottom:0;height:56%;background:#5a3a9a}#special{top:0;height:42%;background:#3a2c55;color:#cbbfd8;overflow:hidden}#special em{position:absolute;left:0;bottom:0;height:100%;background:var(--c);opacity:.35;width:0}#special span{position:relative}#special.full{background:var(--c);color:#1b1024}.down{filter:brightness(1.35)}
+#rank{position:absolute;left:26%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);font-size:34px;color:var(--c);pointer-events:none}
+@media (orientation:portrait){body[data-v=drive]::after{content:'Gira il telefono in orizzontale';position:absolute;inset:0;display:grid;place-items:center;background:#1d0f33;font-size:28px;text-align:center;padding:30px}}
+</style><script src="vendor/peerjs/peerjs.min.js"></script></head><body data-v="msg">
+<section id="msg">Mi collego...</section>
+<section id="pick"><h1>Chi sei?</h1><div></div><button id="go">VIA!</button></section>
+<section id="drive"><div id="steer"><i></i><b>◀</b><u>▶</u><div id="knob"></div></div><div id="special" class="act"><em></em><span>SPECIALE</span></div><div id="drift" class="act">DERAPA</div><div id="rank"></div></section>
+<script>
+// The phone as a steering wheel: left thumb slides to steer, right thumb drifts and fires the special move.
+const PRE = 'marathongame-v1-', $ = (q) => document.querySelector(q), code = location.hash.slice(1).toUpperCase(), COL = { mamma: '#ff5a9e', jack: '#3ad06a', memmo: '#b98cf0', gab: '#ffd23a' }, view = (v, text) => { document.body.dataset.v = v; if (text) $('#msg').textContent = text; };
+const id = (() => { const make = () => 'P' + Math.random().toString(36).slice(2, 12); try { return sessionStorage.pad || (sessionStorage.pad = make()); } catch { return make(); } })(), lanes = {}, state = { k: 'in', s: 0, d: 0, x: 0 };
+const send = (m, fast) => { const c = (fast && lanes.fast?.open && lanes.fast) || lanes.main; if (c?.open) c.send(m); };
+for (const [q, c] of Object.entries(COL)) { const b = document.createElement('button'); b.textContent = q.toUpperCase(); b.style.setProperty('--k', c); b.id = 'p-' + q; b.onclick = () => { send({ k: 'pick', id: q }); awake(); }; $('#pick div').append(b); }
+$('#go').onclick = () => send({ k: 'go' });
+let lock = null; async function awake() { try { if (!lock || lock.released) lock = await navigator.wakeLock.request('screen'); } catch { /* not supported: the thumbs keep the screen on anyway */ } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { awake(); if (!lanes.main?.open) connect(); } });
+let peer = null, timer = 0, heard = 0;
+function connect() {
+  clearTimeout(timer); if (!/^[A-Z]{4}$/.test(code)) return view('msg', 'Inquadra il codice sullo schermo del computer'); if (peer) peer.destroy(); view('msg', 'Mi collego...'); peer = new Peer({ debug: 0 }); const again = (text) => { if (timer) clearTimeout(timer); view('msg', text); timer = setTimeout(connect, 2500); };
+  peer.on('open', () => { for (const [label, reliable] of [['main', true], ['fast', false]]) { const c = peer.connect(PRE + code, { label, reliable, serialization: 'json', metadata: { kind: 'pad', id } }); lanes[label] = c; c.on('data', hear); if (label === 'main') { c.on('open', () => { clearTimeout(timer); heard = Date.now(); view('pick'); }); c.on('close', () => { if (lanes.main === c) again('Collegamento perso. Riprovo...'); }); } } timer = setTimeout(() => { if (!lanes.main?.open) again('Non trovo la partita. Riprovo...'); }, 9000); });
+  peer.on('error', (e) => { if (!lanes.main?.open) again(e.type === 'peer-unavailable' ? 'Partita non trovata. È ancora aperta sul computer?' : 'Problema di rete. Riprovo...'); });
+}
+function hear(m) {
+  heard = Date.now(); if (m.k === 'ping') return send({ k: 'pong', at: m.at }, true); if (m.k === 'buzz') return void navigator.vibrate?.(m.ms); if (m.k !== 'you') return;
+  document.body.style.setProperty('--c', COL[m.id] || '#ffd23a'); for (const q of Object.keys(COL)) { const b = $('#p-' + q); b.disabled = m.taken.includes(q); b.classList.toggle('on', q === m.id); } $('#go').disabled = !m.id; $('#go').textContent = m.mode === 'end' ? 'RIVINCITA!' : 'VIA!'; const v = m.mode === 'race' && m.id ? 'drive' : 'pick'; if (document.body.dataset.v !== v) { release(); view(v); }
+  $('#special').classList.toggle('full', m.meter >= 1); $('#special em').style.width = m.meter * 100 + '%'; $('#rank').textContent = m.done ? 'Arrivo!' : m.rank ? m.rank + 'º' : '';
+}
+const push = () => send(state, true), touches = new Map(); setInterval(() => { if (document.body.dataset.v === 'drive') push(); if (lanes.main?.open && Date.now() - heard > 9000) { heard = Date.now(); connect(); } }, 33);
+function release() { touches.clear(); state.s = state.d = state.x = 0; paint(); }
+function paint() { $('#knob').style.transform = `translateX(${state.s * $('#steer').clientWidth * .27}px)`; $('#drift').classList.toggle('down', !!state.d); $('#special').classList.toggle('down', !!state.x); }
+// steering starts from wherever the thumb lands, so nobody has to look at the phone
+function read() { let s = 0, d = 0, x = 0; for (const q of touches.values()) { if (q.zone === 'steer') s = Math.max(-1, Math.min(1, (q.x - q.x0) / (innerWidth * .11))); if (q.zone === 'drift') d = 1; if (q.zone === 'special') x = 1; } const flip = d !== state.d || x !== state.x; state.s = Math.round(Math.sign(s) * Math.pow(Math.abs(s), 1.25) * 100) / 100; state.d = d; state.x = x; paint(); if (flip) { push(); send(state); } }
+const zone = (e) => (e.clientX < innerWidth * .52 ? 'steer' : e.clientY < innerHeight * .43 ? 'special' : 'drift');
+$('#drive').addEventListener('pointerdown', (e) => { e.preventDefault(); touches.set(e.pointerId, { zone: zone(e), x0: e.clientX, x: e.clientX }); awake(); read(); });
+addEventListener('pointermove', (e) => { const q = touches.get(e.pointerId); if (!q) return; q.x = e.clientX; if (q.zone === 'steer') { const m = innerWidth * .11; if (q.x - q.x0 > m) q.x0 = q.x - m; if (q.x0 - q.x > m) q.x0 = q.x + m; } read(); });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { if (touches.delete(e.pointerId)) read(); }); document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false }); addEventListener('contextmenu', (e) => e.preventDefault());
+connect();
+</script></body></html>
