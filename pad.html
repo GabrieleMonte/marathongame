@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Joypad</title>
+<title>Joypad</title><script>window.VERSION = '13559b6a2e';
+fetch('version.txt', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((v) => {
+  v = v.trim(); const at = new URL(location.href);
+  if (/^[0-9a-f]{10}$/.test(v) && v !== window.VERSION && at.searchParams.get('v') !== v) {
+    at.searchParams.set('v', v); location.replace(at); } }).catch(() => {});</script>
 <style>
 @font-face{font-family:'Archivo Black';src:url(fonts/archivo-black-400-normal.woff2) format('woff2')}
 *{margin:0;padding:0;box-sizing:border-box;touch-action:none;-webkit-tap-highlight-color:transparent}
@@ -56,5 +60,6 @@ for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { if 
 // Safari zooms on two quick taps whatever the page asks, unless the touches themselves are cancelled. The buttons
 // listen to pointer events, which still arrive
 for (const n of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(n, (e) => e.preventDefault(), { passive: false }); addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('hashchange', () => location.reload());              // a new code scanned into the same tab
 connect();
 </script></body></html>
