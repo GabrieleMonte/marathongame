@@ -24,13 +24,14 @@ corsa, un bastoncino di zucchero a molla e un panettone a razzo.
 5. Premete **VIA!** I personaggi che nessuno ha scelto li guida il computer.
 
 Tenete premuto DERAPA in curva e lasciatelo all'uscita per un turbo. Le lettere in fuga danno una
-piccola spinta; le palle di neve con gli occhi, invece, vi rallentano per un attimo. Con il pulsante **Regola** si cambiano velocità, sterzo e derapata.
+piccola spinta; le palle di neve con gli occhi, invece, vi rallentano per un attimo. Con il pulsante **Opzioni** si cambiano velocità, sterzo e derapata.
 
 ## Se qualcosa non va
 
 - **Il telefono non si collega:** mettetelo sulla stessa rete Wi-Fi del computer e ricaricate la
   pagina. Alcune reti bloccano questi collegamenti: in quel caso usate la tastiera.
 - **Va a scatti:** chiudete le altre finestre. Il gioco abbassa da solo la qualità se serve.
+- **Troppo rumore:** il tasto M toglie e rimette l'audio.
 
 ## Credits
 

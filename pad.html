@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Joypad</title><script>window.VERSION = 'ace8934877';
+<title>Joypad</title><script>window.VERSION = '7dd10a30df';
 fetch('version.txt', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((v) => {
   v = v.trim(); const at = new URL(location.href);
   if (/^[0-9a-f]{10}$/.test(v) && v !== window.VERSION && at.searchParams.get('v') !== v) {
@@ -21,7 +21,7 @@ body[data-v=msg] #msg{display:grid;place-items:center;text-align:center;font-siz
 #keys>#rank{background:none}#rank{position:absolute;left:50%;top:25%;transform:translate(-50%,-50%);font-size:64px;color:var(--c);pointer-events:none}#special.full~#rank{display:none}
 #pick p{font-size:16px;text-align:center;color:#cbbfd8}#pick p b{font-weight:400;color:#ffd23a}
 /* held upright: everything a thumb needs sits lower down */
-@media (orientation:portrait){#left svg,#right svg{margin-top:50%;width:64%}#special{top:36%;height:26%;font-size:22px}#drift{top:64%;height:22%;font-size:24px}#brake{top:88%}#rank{top:18%;font-size:80px}#special.full~#rank{display:block}}
+@media (orientation:portrait){#left svg,#right svg{margin-top:50%;width:64%}#special{top:36%;height:26%;font-size:22px}#drift{top:64%;height:22%;font-size:24px}#special{font-size:min(22px,5.6vw)}#brake{top:88%}#rank{top:18%;font-size:80px}#special.full~#rank{display:block}}
 </style><script src="vendor/peerjs/peerjs.min.js"></script></head><body data-v="msg">
 <section id="msg">Mi collego...</section>
 <section id="pick"><h1>Chi sei?</h1><div></div><p><b>DERAPA</b>: tienilo premuto in curva, poi lascialo: turbo!</p><button id="go">VIA!</button></section>
@@ -37,13 +37,13 @@ let lock = null; async function awake() { try { if (!lock || lock.released) lock
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { awake(); if (!lanes.main?.open) connect(); } });
 let peer = null, timer = 0, heard = 0;
 function connect() {
-  clearTimeout(timer); if (!/^[A-Z]{4}$/.test(code)) return view('msg', 'Inquadra il codice sullo schermo del computer'); if (peer) peer.destroy(); view('msg', 'Mi collego...'); peer = new Peer({ debug: 0 }); const again = (text) => { if (timer) clearTimeout(timer); view('msg', text); timer = setTimeout(connect, 2500); };
-  peer.on('open', () => { for (const [label, reliable] of [['main', true], ['fast', false]]) { const c = peer.connect(PRE + code, { label, reliable, serialization: 'json', metadata: { kind: 'pad', id } }); lanes[label] = c; c.on('data', hear); if (label === 'main') { c.on('open', () => { clearTimeout(timer); heard = Date.now(); view('pick'); }); c.on('close', () => { if (lanes.main === c) again('Collegamento perso. Riprovo...'); }); } } timer = setTimeout(() => { if (!lanes.main?.open) again('Non trovo la partita. Riprovo...'); }, 9000); });
+  clearTimeout(timer); if (!/^[A-Z]{4}$/.test(code)) return view('msg', 'Inquadra il codice sullo schermo del computer'); if (peer) peer.destroy(); view('msg', 'Mi collego...'); peer = new Peer({ debug: 0 }); const again = (text) => { if (timer) clearTimeout(timer); view('msg', text); timer = setTimeout(connect, 2500); }; timer = setTimeout(() => again('Problema di rete. Riprovo...'), 12000);
+  peer.on('open', () => { for (const [label, reliable] of [['main', true], ['fast', false]]) { const c = peer.connect(PRE + code, { label, reliable, serialization: 'json', metadata: { kind: 'pad', id } }); lanes[label] = c; clearTimeout(timer); c.on('data', hear); if (label === 'main') { c.on('open', () => { clearTimeout(timer); heard = Date.now(); view('pick'); }); c.on('close', () => { if (lanes.main === c) again('Collegamento perso. Riprovo...'); }); } } timer = setTimeout(() => { if (!lanes.main?.open) again('Non trovo la partita. Riprovo...'); }, 9000); });
   peer.on('error', (e) => { if (!lanes.main?.open) again(e.type === 'peer-unavailable' ? 'Partita non trovata. È ancora aperta sul computer?' : 'Problema di rete. Riprovo...'); });
 }
 function hear(m) {
   heard = Date.now(); if (m.k === 'ping') return send({ k: 'pong', at: m.at }, true); if (m.k === 'buzz') return void navigator.vibrate?.(m.ms); if (m.k !== 'you') return;
-  document.body.style.setProperty('--c', COL[m.id] || '#ffd23a'); for (const q of Object.keys(COL)) { const b = $('#p-' + q); b.disabled = m.taken.includes(q); b.classList.toggle('on', q === m.id); } $('#go').disabled = !m.id; $('#go').textContent = m.mode === 'end' ? 'RIVINCITA!' : 'VIA!'; const v = m.mode === 'race' && m.id ? 'drive' : 'pick'; if (document.body.dataset.v !== v) { release(); view(v); }
+  document.body.style.setProperty('--c', COL[m.id] || '#ffd23a'); for (const q of Object.keys(COL)) { const b = $('#p-' + q); b.disabled = m.taken.includes(q); b.classList.toggle('on', q === m.id); } $('#go').disabled = !m.id || m.guest || m.mode === 'race'; $('#go').textContent = m.guest ? 'Parte l’altro computer' : m.mode === 'race' ? 'Gara in corso' : m.mode === 'end' ? 'RIVINCITA!' : 'VIA!'; const v = m.mode === 'race' && m.id ? 'drive' : 'pick'; if (m.wait && v !== 'drive') { release(); view('msg', m.wait === 'end' ? 'Guardate lo schermo!' : 'Gara in corso. Giocherete alla prossima!'); return; } if (document.body.dataset.v !== v) { release(); view(v); }
   $('#special').classList.toggle('full', m.meter >= 1); $('#rank').textContent = m.done ? 'Arrivo!' : m.rank ? m.rank + 'º' : '';
 }
 const push = () => send(state, true), touches = new Map(); setInterval(() => { if (document.body.dataset.v === 'drive') push(); if (lanes.main?.open && Date.now() - heard > 9000) { heard = Date.now(); connect(); } }, 33);
