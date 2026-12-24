@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
-<title>Oconomowoc: The Race</title><script>window.VERSION = '7dd10a30df';
+<title>Oconomowoc: The Race</title><script>window.VERSION = '20e2264277';
 fetch('version.txt', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((v) => {
   v = v.trim(); const at = new URL(location.href);
   if (/^[0-9a-f]{10}$/.test(v) && v !== window.VERSION && at.searchParams.get('v') !== v) {
@@ -51,11 +51,11 @@ button.soft{background:#f3e9ff;box-shadow:0 7px 0 #7b63a0}
 <div id="tools"><button id="mute" class="soft">Audio: sì</button><button id="gear" class="soft">Opzioni</button></div><div id="settings"><div id="knobs"></div><small>Doppio clic su una barra per tornare al valore iniziale.</small></div>
 <div id="note" role="status"></div><div id="load">Nevica...</div></div>
 <div id="small"><b>Questo link si apre sul computer</b><span>Aprite la stessa pagina su un computer e premete “Nuova partita”.<br>Poi inquadrate con questo telefono il codice che compare: diventerà il vostro joypad.</span></div>
-<script src="rules.js?v=7dd10a30df"></script>
+<script src="rules.js?v=20e2264277"></script>
 <script type="module">
 if (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600) {
   document.body.classList.add('small');
-} else import('./game.js?v=7dd10a30df').catch((e) => { console.error(e);
+} else import('./game.js?v=20e2264277').catch((e) => { console.error(e);
   document.getElementById('load').innerHTML = '<div style="text-align:center;line-height:1.3">' +
     'Il gioco non parte con questo browser.<br>Provate con Chrome aggiornato.</div>'; });
 </script>

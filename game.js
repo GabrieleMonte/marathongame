@@ -801,8 +801,8 @@ const Show = (() => {
   const over = (k) => { for (const r of RAMPS) { const d = r.s - k.s; if (d > 0 && d < 4.4 && Math.abs(k.lat - r.lat) < r.half) return .95 * (1 - d / 4.4); } return 0; };
 
   // ---- the whole race. k.old holds the step before, so motion stays smooth on any screen
-  S.race = (R, a, dt, t) => {
-    reset(); for (const k of R.karts) { const o = k.old || k; rider(k.id, { ...k, x: lerp(o.x, k.x, a), z: lerp(o.z, k.z, a), y: Math.max(0, lerp(o.y, k.y, a)) + (k.y <= 0 ? over(k) : 0), yaw: o.yaw + wrap(k.yaw - o.yaw) * a }, dt); if (k.safe > 0 && k.spin <= 0 && k.id !== 'memmo' && (t * 9 | 0) % 2) RIDE[k.id].visible = false; }
+  S.race = (R, a, dt, t, calm) => {
+    reset(); for (const k of R.karts) { const o = k.old || k; rider(k.id, { ...k, x: lerp(o.x, k.x, a), z: lerp(o.z, k.z, a), y: Math.max(0, lerp(o.y, k.y, a)) + (k.y <= 0 ? over(k) : 0), yaw: o.yaw + wrap(k.yaw - o.yaw) * a }, dt); if (!calm && k.safe > 0 && k.spin <= 0 && k.id !== 'memmo' && (t * 9 | 0) % 2) RIDE[k.id].visible = false; }
     letters.forEach((L, i) => { if (R.t < R.taken[i].until) return; const q = letterPlace(i, R.t), p = place(q.s, q.lat); letterAt(L, t, p.x, Math.max(0, Math.sin(t * 5.2 + i * 2.4) - .6) * 1.1, p.z, p.yaw + Math.PI, 1, { s: 1.45 }); air.put(1, p.x, 1.4, p.z, 2.6, 1, .8, .3, .30, { add: 1 }); });
     World.balls.forEach((b, i) => { const grow = smooth(R.balls[i].until, R.balls[i].until + .8, R.t), hidden = R.t < R.balls[i].until; if (hidden) return; const r = Rules.BALL_R, q = Rules.ballPlace(i, R.t), p = place(q.s, q.lat), k = R.balls[i].until ? grow : 1; let near = R.karts[0], d = 1e9; for (const o of R.karts) { const e = Math.hypot(o.x - p.x, o.z - p.z); if (e < d) { d = e; near = o; } }
       const want = d < 60 ? Math.atan2(near.x - p.x, near.z - p.z) : p.yaw + Math.PI, scare = smooth(26, 9, d), blink = mod(t * .37 + i * .29, 1) < .035 ? .12 : 1; b.yaw += wrap(want - b.yaw) * (1 - Math.exp(-7 * dt)); b.g.visible = b.shade.visible = true; b.g.position.set(p.x, .05 * Math.abs(Math.sin(t * 5 + i)), p.z); b.g.scale.setScalar(Math.max(.05, k)); b.shade.position.set(p.x, .05, p.z); b.shade.scale.setScalar(Math.max(.05, k));
@@ -821,7 +821,14 @@ const Show = (() => {
     const rush = clamp(k.v / TUNE.speed, 0, 1.4), [base, back, up] = shape === 'tall' ? [70, 9.6, 5.0] : [56, 9.2, 4.9]; e.fov += (base + 8 * rush + (k.boost > 0 ? 9 : 0) - e.fov) * (1 - Math.exp(-4 * dt)); const c = e.cam, sx = Math.sin(e.yaw), cz = Math.cos(e.yaw), sh = e.shake, j = [Math.sin(S.now * 61) * sh, Math.sin(S.now * 47 + 1) * sh];
     c.position.set(x - sx * back + cz * j[0], up + e.y * .75 + j[1], z - cz * back - sx * j[0]); c.up.set(0, 1, 0); c.fov = e.fov; c.lookAt(x + sx * 7.5, 1.55 + e.y * .75, z + cz * 7.5); c.rotateZ((k.drift || 0) * .028);
   };
-  S.flyby = (e, k, t) => { const c = e.cam, a = t * .13 + .5; c.position.set(k.x + Math.sin(k.yaw + a) * 11, 3.0 + 1.4 * Math.sin(t * .2), k.z + Math.cos(k.yaw + a) * 11); c.up.set(0, 1, 0); c.fov = 50; c.lookAt(k.x, 2.0, k.z); };
+  // the homepage: ahead of the front runner, looking back at the pack. It follows the same in-between positions the
+  // racers are drawn at (a), or they would shake; and it glides when somebody else takes the lead, it never cuts
+  S.flyby = (e, R, a, t, dt) => {
+    const at = (k) => { const o = k.old || k; return [lerp(o.x, k.x, a), lerp(o.z, k.z, a)]; }, first = R.karts.reduce((p, q) => (q.prog > p.prog + (p.id === e.id ? 4 : 0) ? q : p), R.karts.find((k) => k.id === e.id) || R.karts[0]);
+    if (e.id !== first.id) { const from = R.karts.find((k) => k.id === e.id); if (from) { const [x, z] = at(from), [u, v] = at(first); e.dx = x + (e.dx || 0) - u; e.dz = z + (e.dz || 0) - v; } else { e.dx = e.dz = 0; e.turn = first.road; } e.id = first.id; }
+    const fade = Math.exp(-1.6 * dt); e.dx *= fade; e.dz *= fade; e.turn += wrap(first.road - e.turn) * (1 - Math.exp(-2.5 * dt)); const [x, z] = at(first), X = x + e.dx, Z = z + e.dz, c = e.cam, side = e.turn + .55 * Math.sin(t * .11 + .8);
+    c.position.set(X + Math.sin(side) * 13, 3.6 + .8 * Math.sin(t * .2), Z + Math.cos(side) * 13); c.up.set(0, 1, 0); c.fov = 48; c.lookAt(X, 2.0, Z);
+  };
 
   // ---- the four of them waiting on the start straight, and the end of the story
   const STAND = 32; S.lineup = (e, t, dt, order, cheer, wide) => { reset(); World.gate.visible = World.gateEnd.visible = false; const p = place(STAND); order.forEach((id, i) => rider(id, { x: p.x + (i - 1.5) * 4.7, z: p.z, y: 0, yaw: (i - 1.5) * -.27 + (id === 'memmo' ? .62 : 0), v: 0, steer: 0, boost: 0, spin: 0 }, dt * 3.2, { spray: 0, look: 0, cheer: cheer && (cheer === true || cheer === id), thrust: .3 })); const c = e.cam; c.up.set(0, 1, 0); c.fov = 38; if (wide) { const k = smooth(0, 1.6, wide.u); c.position.set(p.x + .4 * Math.sin(t * .4), lerp(2.6, 3.1, k), p.z + lerp(16.5, 19.5, k)); c.lookAt(p.x, lerp(2.0, 3.0, k), p.z); } else { c.position.set(p.x + .3 * Math.sin(t * .4), 3.1, p.z + 16.2); c.lookAt(p.x, .75, p.z); } return p; };
@@ -1002,10 +1009,15 @@ const Game = (() => {
   // ---------------------------------------------------------------- one picture
   const LAYOUT = { 1: [[0, 0, 1, 1]], 2: [[0, 0, .5, 1], [.5, 0, .5, 1]], 3: [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5]], 4: [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]] };
   const snow = (list) => { for (const p of list) for (const [x, y, z, q] of FL) { const Y = mod(y - t * (.7 + q), 11), X = p.x + mod(x + .5 * Math.sin(t * 1.3 + q * 9) - p.x + 17, 34) - 17, Z = p.z + mod(z - p.z + 17, 34) - 17; air.put(1, X, Y, Z, .035 + q * .05, 1, .96, .98, .8); } };
-  let slow = 0, fast = 0, demoRace = null;
+  let slow = 0, warm = 0, demoRace = null;
   function picture() {
     let views; air.begin(); O.clearRect(0, 0, 1920, 1080); lampsNear([], 0, 0);
-    if (mode === 'title') { if (!demoRace) { demoRace = Rules.race(IDS); demoRace.t = 0; demoRace.karts.forEach((k) => { k.cpu = true; }); } acc = Math.min(acc + dt, .1); while (acc >= STEP) { for (const k of demoRace.karts) k.old = { x: k.x, z: k.z, y: k.y, yaw: k.yaw }; Rules.step(demoRace, {}); demoRace.events.length = 0; acc -= STEP; } if (demoRace.karts.every((k) => k.done)) demoRace = null; else { Show.race(demoRace, acc / STEP, dt, t); Show.flyby(demo, demoRace.karts[(t / 9 | 0) % 4], t); } views = [{ cam: demo.cam, rect: LAYOUT[1][0] }]; }
+    if (mode === 'title') {                                                  // a race of computer drivers that never ends, joined once it is rolling
+      const step = () => { for (const k of demoRace.karts) k.old = { x: k.x, z: k.z, y: k.y, yaw: k.yaw }; Rules.step(demoRace, {}); demoRace.events.length = 0; };
+      if (!demoRace) { demoRace = Rules.race(IDS); demoRace.t = 0; demoRace.karts.forEach((k) => { k.cpu = true; }); for (let i = 0; i < 9 / STEP; i++) step(); demo.id = null; }
+      acc = Math.min(acc + dt, .1); while (acc >= STEP) { step(); acc -= STEP; } if (demoRace.karts.every((k) => k.prog > Rules.track.L * 1.2)) for (const k of demoRace.karts) { k.prog -= Rules.track.L; k.lap = 0; }
+      Show.race(demoRace, acc / STEP, dt, t, true); Show.flyby(demo, demoRace, acc / STEP, t, dt); views = [{ cam: demo.cam, rect: LAYOUT[1][0] }];
+    }
     if (mode === 'lobby') { Show.lineup(demo, t, dt, IDS, false); views = [{ cam: demo.cam, rect: LAYOUT[1][0] }]; }
     if (mode === 'end') { const u = t - endAt; Show.reveal(demo, t, dt, u, results.map((q) => q.id)); views = [{ cam: demo.cam, rect: LAYOUT[1][0] }]; for (let i = 0; i < 10; i++) if (u > Show.LANDS(i) && !finish.done.has(i)) { finish.done.add(i); Snd.play('ding', .8, Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12, 14, 16][i] / 12)); Snd.play('thump', .3); } for (const [k, at, n] of [['mp', 9.7, 'slam'], ['date', 11.4, 'slam'], ['bn', 12.9, '']]) if (u > at && !finish.done.has(k)) { finish.done.add(k); if (n) Snd.play(n, .9); else Snd.say('natale', true); } Show.endWords(u, results); document.body.classList.toggle('ended', u > OVER); if (u > OVER && !finish.done.has('pads')) { finish.done.add('pads'); tellPads(); } }
     if (mode === 'race') {
@@ -1019,7 +1031,7 @@ const Game = (() => {
     if (mode !== 'end') document.body.classList.remove('ended'); const heads = views.map((v) => v.cam.position); Show.puffs(t); World.lights(t, heads); snow(heads); air.end(); stage.draw(t, views, (c) => { SKY.position.set(c.position.x, 0, c.position.z); SKY.updateMatrixWorld(); });
   }
   function frame(ms) {
-    requestAnimationFrame(frame); if (A.hold) return; const now = ms / 1000; const raw = now - last; last = now; dt = clamp(raw, 0, .1); t += dt; Show.now = t; picture(); if (raw > .3) return;
+    requestAnimationFrame(frame); if (A.hold) return; const now = ms / 1000; const raw = now - last; last = now; dt = clamp(raw, 0, .1); t += dt; Show.now = t; picture(); if (warm < 24 && (warm = raw < .03 ? warm + 1 : warm + .2) >= 24) document.body.classList.add('ready'); /* shown once it runs evenly */ if (raw > .3) return;
     // too slow for a while: draw less. comfortably fast: leave it alone, never flicker back and forth
     slow = raw > .0235 ? slow + raw : Math.max(0, slow - raw * .7); if (slow > 2.2 && !A.fixed) { slow = 0; stage.setLevel(stage.level + 1); }
   }
@@ -1028,4 +1040,4 @@ const Game = (() => {
   show('title'); requestAnimationFrame((ms) => { last = ms / 1000; requestAnimationFrame(frame); });
   return Object.defineProperties(A, Object.getOwnPropertyDescriptors({ claim, start, show, Net, Snd, eyes, demo, get R() { return R; }, get mode() { return mode; }, get seats() { return seats; }, get host() { return host; }, get t() { return t; }, me, finish, stage, warp(s) { endAt -= s; }, padIn, keys }));
 })();
-window.Game = Game; window.READY = true; document.body.classList.add('ready');
+window.Game = Game; window.READY = true;
