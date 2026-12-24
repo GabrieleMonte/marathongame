@@ -9,7 +9,7 @@ corsa, un bastoncino di zucchero a molla e un panettone a razzo.
 
 1. Aprite il link sul computer, meglio se con Chrome, e premete **Nuova partita**.
 2. Inquadrate il codice con il telefono e scegliete chi siete. Il telefono, tenuto in orizzontale,
-   diventa il volante: pollice sinistro per girare, pollice destro per DERAPA e SPECIALE.
+   diventa il joypad: a sinistra le frecce per girare (e ▼ per frenare), a destra DERAPA e SPECIALE.
    Si accelera da soli.
 3. Senza telefono c'è la tastiera, anche in due:
 
@@ -23,7 +23,7 @@ corsa, un bastoncino di zucchero a molla e un panettone a razzo.
 5. Premete **VIA!** I personaggi che nessuno ha scelto li guida il computer.
 
 Tenete premuto DERAPA in curva e lasciatelo all'uscita per un turbo. Le lettere in fuga danno una
-piccola spinta. Con il pulsante **Regola** si cambiano velocità, sterzo e derapata.
+piccola spinta; le palle di neve con gli occhi, invece, vi rallentano per un attimo. Con il pulsante **Regola** si cambiano velocità, sterzo e derapata.
 
 ## Se qualcosa non va
 

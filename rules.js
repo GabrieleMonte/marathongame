@@ -39,17 +39,24 @@ const Rules = (() => {
   // the letters keep running down the road, so where they are depends only on the race clock
   const letterPlace = (i, t) => ({ s: 40 + i * (L - 60) / 10 + 3.6 * Math.max(0, t), lat: 4.6 * Math.sin(t * .55 + i * 2.1) });
 
+  // snowballs roll from one side of the road to the other, always at the same four places. Like the letters, only
+  // the race clock says where, so every computer agrees. One that bursts rolls back in from the next snowbank
+  const BALLS = [.165, .39, .57, .78].map((f, i) => ({ s: f * L, phase: i * 1.7 + .4 })), ROLL = .62, BALL_R = 1.2;
+  const ballPlace = (i, t) => ({ s: BALLS[i].s, lat: 6.2 * Math.sin(Math.max(0, t) * ROLL + BALLS[i].phase) });
+  const ballBack = (i, t) => { const turn = (t + 2.5) * ROLL + BALLS[i].phase - Math.PI / 2; return (Math.ceil(turn / Math.PI) * Math.PI + Math.PI / 2 - BALLS[i].phase) / ROLL; };
+  function snowed(k) { k.v *= .5; k.boost = 0; k.snow = 1.5; }             // half the speed, and about 1.5 s to get it back
+
   // ---------------------------------------------------------------- a racer
   const GRID = [[-9, -3.4], [-9, 3.4], [-17, -3.4], [-17, 3.4]];
-  function kart(id, slot) { const [s, lat] = GRID[slot], p = place(s, lat); const k = { id, x: p.x, z: p.z, yaw: p.yaw, v: 0, slip: 0, y: 0, vy: 0, i: Math.round(modL(s) / ds) % N, s: modL(s), prog: s, lat, road: p.yaw, steer: 0, drift: 0, charge: 0, level: 0, hop: 0, boost: 0, power: 1, spin: 0, slow: 0, safe: 0, meter: .35, lap: 0, done: 0, wrong: 0, pads: 0, held: false, fired: false, pace: 1, letters: 0, remote: false, cpu: false, stuck: 0 }; locate(k); return k; }
-  function race(order) { return { t: -3.6, karts: order.map(kart), patches: [], taken: WORD.split('').map(() => ({ by: null, until: 0 })), events: [], serial: 1 }; }
+  function kart(id, slot) { const [s, lat] = GRID[slot], p = place(s, lat); const k = { id, x: p.x, z: p.z, yaw: p.yaw, v: 0, slip: 0, y: 0, vy: 0, i: Math.round(modL(s) / ds) % N, s: modL(s), prog: s, lat, road: p.yaw, steer: 0, drift: 0, charge: 0, level: 0, hop: 0, boost: 0, power: 1, spin: 0, slow: 0, snow: 0, safe: 0, meter: .35, lap: 0, done: 0, wrong: 0, pads: 0, held: false, fired: false, pace: 1, letters: 0, remote: false, cpu: false, stuck: 0 }; locate(k); return k; }
+  function race(order) { return { t: -3.6, karts: order.map(kart), patches: [], taken: WORD.split('').map(() => ({ by: null, until: 0 })), balls: BALLS.map(() => ({ until: 0 })), events: [], serial: 1 }; }
   const push = (k, seconds, power = 1) => { k.power = k.boost > 0 ? Math.max(k.power, power) : power; k.boost = Math.max(k.boost, seconds); };
   function spin(R, k, why) { if (k.spin > 0 || k.safe > 0 || k.done) return false; k.spin = .95; k.drift = 0; k.charge = 0; k.level = 0; k.boost = 0; k.safe = 2.6; R.events.push({ e: 'spin', id: k.id, why }); return true; }
   function rescue(k) { const p = place(k.s); Object.assign(k, { x: p.x, z: p.z, yaw: p.yaw, v: 9, slip: 0, y: 2.4, vy: 0, drift: 0, charge: 0, level: 0, spin: 0, safe: 1.6, wrong: 0, stuck: 0 }); locate(k); }
 
   const LEVELS = [.55, 1.25, 2.1], TURBO = [.55, .95, 1.45];               // seconds of drifting -> seconds of boost
   function drive(R, k, inp, dt) {
-    const go = R.t >= 0; for (const q of ['boost', 'spin', 'slow', 'safe', 'pads']) k[q] = Math.max(0, k[q] - dt);
+    const go = R.t >= 0; for (const q of ['boost', 'spin', 'slow', 'snow', 'safe', 'pads']) k[q] = Math.max(0, k[q] - dt);
     if (go && !k.done) k.meter = Math.min(1, k.meter + dt / 13);
     const free = go && k.spin <= 0, ground = k.y <= 0, soft = Math.abs(k.lat) > HALF && ground && k.boost <= 0, want = free ? clamp(inp.steer || 0, -1, 1) : 0, held = free && !!inp.drift; k.steer += (want - k.steer) * (1 - Math.exp(-13 * dt));
 
@@ -89,12 +96,12 @@ const Rules = (() => {
     k.meter = 0; const ev = { e: 'special', id: k.id };
     if (k.id === 'mamma') { let best = null; for (const o of R.karts) { const gap = o.prog - k.prog; if (o !== k && !o.done && gap > 1 && gap < 60 && (!best || gap < best.prog - k.prog)) best = o; } push(k, best ? 1.2 : 1.0, 1); if (best) { ev.on = best.id; if (!best.remote) best.slow = 1.0; } }
     if (k.id === 'jack') { const p = place(k.s - 3.4, k.lat); ev.patch = { n: k.id + R.serial++, x: p.x, z: p.z, by: 'jack', until: R.t + 16 }; R.patches.push(ev.patch); push(k, 1.32, 1); }
-    if (k.id === 'memmo') { k.vy = 12.5; k.y = Math.max(k.y, .05); k.drift = 0; push(k, 1.75, 1.05); k.safe = Math.max(k.safe, 1.2); }
-    if (k.id === 'gab') push(k, 1.36, 1.05);
+    if (k.id === 'memmo') { k.vy = 12.5; k.y = Math.max(k.y, .05); k.drift = 0; push(k, 1.70, 1.05); k.safe = Math.max(k.safe, 1.2); }
+    if (k.id === 'gab') push(k, 1.40, 1.05);
     R.events.push(ev);
   }
   // a special move or a letter that happened on another computer
-  function hear(R, ev) { const k = R.karts.find((q) => q.id === ev.id), on = R.karts.find((q) => q.id === ev.on); if (ev.e === 'special') { if (on && !on.remote) on.slow = 1.0; if (ev.patch) R.patches.push({ ...ev.patch }); } if (ev.e === 'letter') { R.taken[ev.i] = { by: ev.id, until: R.t + 7 }; if (k) k.letters = ev.n; } if (ev.e === 'gone') R.patches = R.patches.filter((p) => p.n !== ev.n); if (ev.e === 'finish' && k) k.done = ev.t; }
+  function hear(R, ev) { const k = R.karts.find((q) => q.id === ev.id), on = R.karts.find((q) => q.id === ev.on); if (ev.e === 'special') { if (on && !on.remote) on.slow = 1.0; if (ev.patch) R.patches.push({ ...ev.patch }); } if (ev.e === 'letter') { R.taken[ev.i] = { by: ev.id, until: R.t + 7 }; if (k) k.letters = ev.n; } if (ev.e === 'ball' && R.balls[ev.i]) { R.balls[ev.i].until = +ev.until || 0; if (k) k.snow = 1.5; } if (ev.e === 'gone') R.patches = R.patches.filter((p) => p.n !== ev.n); if (ev.e === 'finish' && k) k.done = ev.t; }
 
   // ---------------------------------------------------------------- a computer driver. Same controls, same rules
   function think(R, k, dt, humans) {
@@ -104,6 +111,7 @@ const Rules = (() => {
     const lead = humans.length ? Math.max(...humans.map((h) => h.prog)) : k.prog; k.pace = TUNE.cpu + clamp((lead - k.prog) / 110, -1, 1) * (lead > k.prog ? .06 : .09);
     const look = 7 + k.v * .5, near = bend(k.s + 9), far = bend(k.s + 24), curve = Math.abs(far) > Math.abs(near) ? far : near; let lane = m.aim * (1 - clamp(Math.abs(curve) * 22, 0, .8)) - clamp(curve * 130, -4.6, 4.6);
     for (const p of R.patches) { const d = Math.hypot(p.x - k.x, p.z - k.z); if (d < 26 && p.by !== k.id) { const q = Math.sin(k.yaw) * (p.x - k.x) + Math.cos(k.yaw) * (p.z - k.z), side = -Math.cos(k.yaw) * (p.x - k.x) + Math.sin(k.yaw) * (p.z - k.z); if (q > 0 && Math.abs(side) < 2.6 && m.nerve < 1.02) lane = k.lat - Math.sign(side || 1) * 3.4; } }
+    for (let i = 0; i < BALLS.length; i++) { const d = modL(BALLS[i].s - k.s); if (d < 3 || d > 45 || m.nerve > 1.08) continue; const p = ballPlace(i, R.t + d / Math.max(8, k.v)); if (R.t + 1 > R.balls[i].until && Math.abs(p.lat - lane) < 3.4) lane = p.lat + (p.lat > 0 ? -3.6 : 3.6); }
     if (Math.abs(curve) < .012) { let best = 24; for (let i = 0; i < 10; i++) if (R.t > R.taken[i].until) { const p = letterPlace(i, R.t); let d = modL(p.s - k.s); if (d > 6 && d < best && m.nerve > .85) { best = d; lane = p.lat; } } }
     for (const o of R.karts) if (o !== k) { const g = o.prog - k.prog; if (g > 0 && g < 9 && Math.abs(o.lat - k.lat) < 2.6 && o.v < k.v + 1) lane = clamp(o.lat + (k.lat >= o.lat ? 3.6 : -3.6), -6, 6); }
     m.lane += (clamp(lane, -6, 6) - m.lane) * (1 - Math.exp(-3 * dt)); const p = place(k.s + look, m.lane), aim = Math.atan2(p.x - k.x, p.z - k.z), err = wrap(aim - k.yaw) + (m.sway || 0);
@@ -123,11 +131,12 @@ const Rules = (() => {
       if (close > 1.5 && R.t > (R.quiet || 0)) { R.quiet = R.t + .35; R.events.push({ e: 'bump', id: a.id, on: b.id, hard: close }); } }
     // letters and slippery patches
     if (R.t > 0) for (const k of R.karts) { if (k.remote || k.done) continue; for (let i = 0; i < 10; i++) if (R.t > R.taken[i].until) { const p = letterPlace(i, R.t), g = modL(p.s - k.s + L / 2) - L / 2; if (Math.abs(g) < 2.3 && Math.abs(p.lat - k.lat) < 2.2 && k.y < 2.2) { k.letters++; R.taken[i] = { by: k.id, until: R.t + 7 }; push(k, .5, .8); k.meter = Math.min(1, k.meter + .15); R.events.push({ e: 'letter', id: k.id, i, n: k.letters }); } }
+      for (let i = 0; i < BALLS.length; i++) if (R.t > R.balls[i].until && k.safe <= 0 && k.spin <= 0 && k.y < 1.9) { const q = ballPlace(i, R.t), p = place(q.s, q.lat); if (Math.hypot(p.x - k.x, p.z - k.z) < BALL_R + 1.05) { snowed(k); R.balls[i].until = ballBack(i, R.t); R.events.push({ e: 'ball', id: k.id, i, until: R.balls[i].until }); } }
       for (const p of R.patches) if (p.by !== k.id && k.y < .5 && Math.hypot(p.x - k.x, p.z - k.z) < 2.1 && spin(R, k, 'mint')) { p.until = 0; R.events.push({ e: 'gone', id: k.id, n: p.n }); } }
     R.patches = R.patches.filter((p) => p.until > R.t);
   }
   // finished racers first, by time; then whoever has gone furthest
   const ranking = (R) => [...R.karts].sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.prog - a.prog));
-  return { STEP, LAPS, HALF, SOFT, WALL, IDS, TUNE, WORD, PADS, RAMPS, GRID, track, place, bend, letterPlace, race, step, ranking, hear, locate, wrap, clamp, think };
+  return { STEP, LAPS, HALF, SOFT, WALL, IDS, TUNE, WORD, PADS, RAMPS, GRID, BALLS, BALL_R, track, place, bend, letterPlace, ballPlace, race, step, ranking, hear, locate, wrap, clamp, think };
 })();
 if (typeof window !== 'undefined') window.Rules = Rules;
