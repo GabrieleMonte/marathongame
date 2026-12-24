@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"><meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes">
-<title>Joypad</title><script>window.VERSION = '13559b6a2e';
+<title>Joypad</title><script>window.VERSION = 'ace8934877';
 fetch('version.txt', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((v) => {
   v = v.trim(); const at = new URL(location.href);
   if (/^[0-9a-f]{10}$/.test(v) && v !== window.VERSION && at.searchParams.get('v') !== v) {
@@ -12,19 +12,22 @@ html,body{position:fixed;inset:0;overflow:hidden;background:#1d0f33;color:#fff;f
 body{--c:#ffd23a}section{position:absolute;inset:0;display:none;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 body[data-v=msg] #msg{display:grid;place-items:center;text-align:center;font-size:24px}body[data-v=pick] #pick{display:flex;flex-direction:column;gap:10px}body[data-v=drive] #drive{display:block}
 #pick h1{font-size:22px;text-align:center;font-weight:400}#pick div{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px}#pick button,#go{font:inherit;font-size:30px;border:0;border-radius:18px;color:#1b1024;background:var(--k)}#pick button:disabled{opacity:.25}#pick button.on{outline:6px solid #fff;outline-offset:-6px}#pick #go{background:#ffd23a;padding:16px;flex:none}#go:disabled{opacity:.3}
-#steer{position:absolute;left:0;top:0;bottom:0;width:52%;background:#2a1748}#steer b{position:absolute;display:grid;place-items:center;background:#46307a;box-shadow:inset 0 -6px 0 #0004}#keys,#keys *{pointer-events:none}#steer svg{width:min(24vh,46%);fill:#fff}#left{left:0;right:calc(50% + 4px);top:0;bottom:0;padding:0 0 12% env(safe-area-inset-left)}#right{left:calc(50% + 4px);right:0;top:0;bottom:0;padding-bottom:12%}
-#brake{left:28%;right:28%;top:76%;bottom:0;border-radius:18px 18px 0 0;outline:8px solid #1d0f33}#brake svg{width:min(12vh,40%)}#steer b.down{background:var(--c);filter:none}#steer b.down svg{fill:#1b1024}
-.act{position:absolute;right:0;width:46%;border-radius:0;display:grid;place-items:center;font-size:30px;text-align:center}#drift{bottom:0;height:56%;background:#5a3a9a}#special{top:0;height:42%;background:#3a2c55;color:#cbbfd8;overflow:hidden}#special em{position:absolute;left:0;bottom:0;height:100%;background:var(--c);opacity:.35;width:0}#special span{position:relative}#special.full{background:var(--c);color:#1b1024}.down{filter:brightness(1.35)}
-#rank:empty{display:none}#rank{position:absolute;left:26%;background:#1d0f33;border-radius:16px;padding:4px 16px;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);font-size:34px;color:var(--c);pointer-events:none}
-#keys{position:absolute;inset:0}
-/* held upright: the place on top, the same buttons lower down where the thumbs are */
-@media (orientation:portrait){#keys{top:30%;bottom:max(14px,env(safe-area-inset-bottom))}.act{font-size:24px}#rank{left:50%;top:15%;transform:translate(-50%,-50%);font-size:88px}}
+/* one arrow along each side; in the middle the special move (only when ready), the drift and a small brake */
+#keys{position:absolute;inset:0}#keys,#keys *{pointer-events:none}#keys>*{position:absolute;display:grid;place-items:center;background:#46307a;text-align:center}
+#keys svg{fill:#fff}#left,#right{top:0;bottom:0;width:30%}#left{left:0;padding-left:env(safe-area-inset-left)}#right{right:0;padding-right:env(safe-area-inset-right)}#left svg,#right svg{width:min(30vh,62%)}
+#special,#drift,#brake{left:calc(30% + 8px);right:calc(30% + 8px);border-radius:20px}#special{top:3%;height:44%;font-size:32px;background:var(--c);color:#1b1024;visibility:hidden}#special.full{visibility:visible;animation:pop .35s}@keyframes pop{from{transform:scale(.3)}70%{transform:scale(1.1)}}
+#drift{top:50%;height:32%;font-size:30px;background:#6b45c0}#brake{top:85%;bottom:max(3px,env(safe-area-inset-bottom))}#brake svg{height:min(6vh,60%)}
+#left.down,#right.down,#brake.down{background:var(--c)}.down svg{fill:#1b1024}#drift.down,#special.down{filter:brightness(1.35)}
+#keys>#rank{background:none}#rank{position:absolute;left:50%;top:25%;transform:translate(-50%,-50%);font-size:64px;color:var(--c);pointer-events:none}#special.full~#rank{display:none}
+#pick p{font-size:16px;text-align:center;color:#cbbfd8}#pick p b{font-weight:400;color:#ffd23a}
+/* held upright: everything a thumb needs sits lower down */
+@media (orientation:portrait){#left svg,#right svg{margin-top:50%;width:64%}#special{top:36%;height:26%;font-size:22px}#drift{top:64%;height:22%;font-size:24px}#brake{top:88%}#rank{top:18%;font-size:80px}#special.full~#rank{display:block}}
 </style><script src="vendor/peerjs/peerjs.min.js"></script></head><body data-v="msg">
 <section id="msg">Mi collego...</section>
-<section id="pick"><h1>Chi sei?</h1><div></div><button id="go">VIA!</button></section>
-<section id="drive"><div id="keys"><div id="steer"><b id="left"><svg viewBox="0 0 10 10"><path d="M9 0v10L1 5z"/></svg></b><b id="right"><svg viewBox="0 0 10 10"><path d="M1 0v10l8-5z"/></svg></b><b id="brake"><svg viewBox="0 0 10 10"><path d="M0 1h10L5 9z"/></svg></b></div><div id="special" class="act"><em></em><span>SPECIALE</span></div><div id="drift" class="act">DERAPA</div></div><div id="rank"></div></section>
+<section id="pick"><h1>Chi sei?</h1><div></div><p><b>DERAPA</b>: tienilo premuto in curva, poi lascialo: turbo!</p><button id="go">VIA!</button></section>
+<section id="drive"><div id="keys"><b id="left"><svg viewBox="0 0 10 10"><path d="M9 0v10L1 5z"/></svg></b><b id="right"><svg viewBox="0 0 10 10"><path d="M1 0v10l8-5z"/></svg></b><b id="special">SPECIALE!</b><b id="drift">DERAPA</b><b id="brake"><svg viewBox="0 0 10 10"><path d="M0 1h10L5 9z"/></svg></b><div id="rank"></div></div></section>
 <script>
-// The phone as arrow keys: left thumb on the arrows, right thumb drifts and fires the special move.
+// The phone as arrow keys: one thumb on each side to turn, and the free one drifts and fires the special move.
 const PRE = 'marathongame-v1-', $ = (q) => document.querySelector(q), code = location.hash.slice(1).toUpperCase(), COL = { mamma: '#ff5a9e', jack: '#3ad06a', memmo: '#b98cf0', gab: '#ffd23a' }, view = (v, text) => { document.body.dataset.v = v; if (text) $('#msg').textContent = text; };
 const id = (() => { const make = () => 'P' + Math.random().toString(36).slice(2, 12); try { return sessionStorage.pad || (sessionStorage.pad = make()); } catch { return make(); } })(), lanes = {}, state = { k: 'in', s: 0, d: 0, x: 0, b: 0 };
 const send = (m, fast) => { const c = (fast && lanes.fast?.open && lanes.fast) || lanes.main; if (c?.open) c.send(m); };
@@ -41,7 +44,7 @@ function connect() {
 function hear(m) {
   heard = Date.now(); if (m.k === 'ping') return send({ k: 'pong', at: m.at }, true); if (m.k === 'buzz') return void navigator.vibrate?.(m.ms); if (m.k !== 'you') return;
   document.body.style.setProperty('--c', COL[m.id] || '#ffd23a'); for (const q of Object.keys(COL)) { const b = $('#p-' + q); b.disabled = m.taken.includes(q); b.classList.toggle('on', q === m.id); } $('#go').disabled = !m.id; $('#go').textContent = m.mode === 'end' ? 'RIVINCITA!' : 'VIA!'; const v = m.mode === 'race' && m.id ? 'drive' : 'pick'; if (document.body.dataset.v !== v) { release(); view(v); }
-  $('#special').classList.toggle('full', m.meter >= 1); $('#special em').style.width = m.meter * 100 + '%'; $('#rank').textContent = m.done ? 'Arrivo!' : m.rank ? m.rank + 'º' : '';
+  $('#special').classList.toggle('full', m.meter >= 1); $('#rank').textContent = m.done ? 'Arrivo!' : m.rank ? m.rank + 'º' : '';
 }
 const push = () => send(state, true), touches = new Map(); setInterval(() => { if (document.body.dataset.v === 'drive') push(); if (lanes.main?.open && Date.now() - heard > 9000) { heard = Date.now(); connect(); } }, 33);
 function release() { touches.clear(); state.s = state.d = state.x = state.b = 0; paint(); }
@@ -49,13 +52,10 @@ const light = (id, on) => $('#' + id).classList.toggle('down', !!on);
 // exactly like the arrow keys: full left, full right or nothing, and both together cancel out
 function read() { const on = new Set(touches.values()), next = { s: on.has('right') - on.has('left'), b: +on.has('brake'), d: +on.has('drift'), x: +on.has('special') }, flip = Object.keys(next).some((q) => next[q] !== state[q]); Object.assign(state, next); paint(on); if (flip) { push(); send(state); } }
 function paint(on = new Set()) { for (const q of ['left', 'right', 'brake', 'drift', 'special']) light(q, on.has(q)); }
-// #drive itself takes every touch and works out the button
-// no dead gaps: every point of the left side belongs to an arrow. A thumb that starts there can slide between arrows
-const at = (e) => { const r = $('#keys').getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
-const arrow = (e) => { const [u, v] = at(e), x = u / .52; return v > .76 && x > .28 && x < .72 ? 'brake' : x < .5 ? 'left' : 'right'; };
-const zone = (e) => { const [u, v] = at(e); return u < .52 ? arrow(e) : v < .43 ? 'special' : 'drift'; };
+// #drive itself takes every touch and works out the button. There are no dead gaps, and a thumb keeps the button it
+// landed on until it lifts, so it can wander. The special move only exists when it is charged
+const zone = (e) => { const u = e.clientX / innerWidth, top = (q) => $(q).getBoundingClientRect().top - 6; return u < .31 ? 'left' : u > .69 ? 'right' : e.clientY > top('#brake') ? 'brake' : e.clientY > top('#drift') ? 'drift' : $('#special').classList.contains('full') ? 'special' : ''; };
 $('#drive').addEventListener('pointerdown', (e) => { e.preventDefault(); touches.set(e.pointerId, zone(e)); awake(); read(); });
-addEventListener('pointermove', (e) => { const q = touches.get(e.pointerId); if (!q || q === 'drift' || q === 'special') return; const to = arrow(e); if (to !== q) { touches.set(e.pointerId, to); read(); } });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { if (touches.delete(e.pointerId)) read(); }); addEventListener('resize', () => { if (touches.size) release(); });
 // Safari zooms on two quick taps whatever the page asks, unless the touches themselves are cancelled. The buttons
 // listen to pointer events, which still arrive

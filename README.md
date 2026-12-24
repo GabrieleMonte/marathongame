@@ -9,7 +9,8 @@ corsa, un bastoncino di zucchero a molla e un panettone a razzo.
 
 1. Aprite il link sul computer, meglio se con Chrome, e premete **Nuova partita**.
 2. Inquadrate il codice con il telefono e scegliete chi siete. Il telefono, in verticale o in
-   orizzontale, diventa il joypad: a sinistra le frecce per girare (e ▼ per frenare), a destra DERAPA e SPECIALE.
+   orizzontale, diventa il joypad: ◀ e ▶ ai due lati per girare, al centro DERAPA e ▼ per frenare. SPECIALE
+   compare al centro quando è carica.
    Si accelera da soli.
 3. Senza telefono c'è la tastiera, anche in due:
 
